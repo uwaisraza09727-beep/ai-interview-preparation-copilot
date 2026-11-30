@@ -1,313 +1,201 @@
 # Product Requirements Document (PRD)
 
-# AI Interview Preparation Copilot
+## AI Interview Preparation Copilot
+
+**Version:** 2.0  
+**Author:** Uwais  
+**Updated:** September 2026
 
-## Version
+## 1. Product Overview
 
-1.0
+AI Interview Preparation Copilot is a web application that helps candidates practice technical interviews using their own resume and a target job description. The current product combines deterministic resume-JD matching with Gemini-powered interview question generation and answer evaluation.
+
+## 2. Problem Statement
 
-## Author
+Generic interview preparation does not account for a candidate's actual resume or the requirements of a target role. Candidates need a workflow that connects their resume, target JD, interview questions, answers, feedback, and preparation history.
 
-Uwais
+## 3. Product Goal
 
-## Date
+Provide a focused interview-practice workflow in which a user can:
 
-June 2026
+1. Create an account and authenticate.
+2. Upload or manage resumes.
+3. Upload or enter a job description.
+4. Compare resume skills/keywords against the JD.
+5. Generate personalized interview questions.
+6. Submit answers for AI evaluation.
+7. Track interview sessions and historical performance.
 
----
+## 4. Target Users
 
-# 1. Executive Summary
+- Students and fresh graduates
+- Candidates preparing for entry-level technical roles
+- Working professionals preparing for job changes
+- Career switchers
 
-AI Interview Preparation Copilot is an AI-powered platform designed to help students, fresh graduates, career switchers, and working professionals prepare for technical interviews more effectively.
+## 5. Current User Journey
 
-Most interview preparation platforms provide generic content and do not consider a candidate’s resume, skills, projects, experience, or target job description. This results in inefficient preparation and poor interview performance.
+```text
+Register/Login
+    ↓
+Upload Resume
+    ↓
+Upload JD or Enter JD Text
+    ↓
+Run Resume-JD Match
+    ↓
+Select Resume + JD + Category + Difficulty + Question Count
+    ↓
+Generate Questions
+    ↓
+Answer Questions
+    ↓
+Gemini Evaluation (0-100)
+    ↓
+Review Feedback / History / Performance
+```
 
-The goal of this product is to provide personalized interview preparation by analyzing a candidate’s resume and job description, identifying skill gaps, generating tailored interview questions, evaluating answers, and recommending learning resources.
+## 6. Current Product Scope
 
----
+### 6.1 Authentication
 
-# 2. Problem Statement
+- Registration
+- Login
+- JWT access-token authentication
+- Authenticated user profile
 
-Candidates often face the following challenges:
+### 6.2 Resume Management
 
-- Lack of personalized interview preparation
-- Difficulty understanding job descriptions
-- Uncertainty about skill gaps
-- Limited feedback on interview performance
-- No structured learning roadmap
+- PDF/DOCX upload
+- Resume text extraction
+- Basic resume parsing support
+- Multiple stored resumes
+- Resume retrieval/deletion
 
-Current solutions provide generic interview questions and static content. They do not adapt to the candidate’s profile or target role.
+### 6.3 Job Description Management
 
----
+- PDF/DOCX upload
+- Text extraction
+- Direct text-based JD creation
+- Multiple stored JDs
+- Retrieval/deletion
 
-# 3. Product Vision
+### 6.4 Resume-JD Matching
 
-To become an intelligent AI-powered interview coach that helps candidates prepare for interviews using personalized insights derived from their resume, skills, experience, and target job description.
+- Skill extraction and overlap
+- Missing skills
+- Keyword overlap
+- Missing keywords
+- Overall weighted score
 
----
+Current formula:
 
-# 4. Product Goals
+`overall_score = (skill_score × 0.70) + (keyword_score × 0.30)`
 
-The primary goals of the platform are:
+### 6.5 AI Interview Questions
 
-- Improve interview readiness
-- Identify missing skills
-- Provide personalized interview questions
-- Evaluate candidate responses
-- Recommend learning resources
-- Track interview preparation progress
+- Category selection
+- Difficulty selection
+- Dynamic question count
+- Gemini generation
+- Existing-question avoidance
+- Question persistence
+- RAG-assisted context retrieval
 
----
+Supported generated question types in the AI schema:
 
-# 5. Target Audience
+- technical
+- project
+- behavioral
+- situational
+- conceptual
 
-## Primary Users
+### 6.6 Answer Evaluation
 
-### Students
+Gemini evaluates:
 
-Candidates preparing for internships and campus placements.
+- correctness
+- completeness
+- communication
+- practical understanding
 
-### Fresh Graduates
+Output includes:
 
-Job seekers preparing for entry-level software and AI roles.
+- score from 0 to 100
+- feedback
+- strengths
+- improvements
+- overall result
 
-### Working Professionals
+### 6.7 Interview Sessions
 
-Professionals seeking career growth or job transitions.
+- Start session
+- Active session retrieval
+- Current-question tracking
+- Progress dashboard
+- Finish session
+- Summary statistics
+- Recent sessions
 
-### Career Switchers
+### 6.8 History and Dashboard
 
-Individuals moving into software development, AI, or data-related roles.
+- Interview answers/history
+- Average score
+- Session statistics
+- Dashboard data
 
----
+## 7. Current AI/RAG Approach
 
-## Secondary Users
+The current implementation uses Google Gemini for question generation, answer evaluation, and embeddings. The RAG foundation uses document chunking utilities, Gemini embeddings, and a simple in-memory cosine-similarity retriever. The current question-generation flow embeds the available resume/JD text and retrieves the most relevant documents for prompt context.
 
-- Career coaches
-- Placement cells
-- Training institutes
+A persistent vector database is not part of the current implementation.
 
----
+## 8. Non-Goals / Not Currently Implemented
 
-# 6. User Journey
+The following should not be represented as completed product capabilities based on the current source code:
 
-1. User creates an account.
-2. User uploads one or more resumes.
-3. User uploads one or more job descriptions.
-4. System analyzes resume and job description.
-5. System generates a compatibility score.
-6. System identifies skill gaps.
-7. AI generates personalized interview questions.
-8. User answers questions.
-9. AI evaluates responses.
-10. System provides recommendations and study plans.
-11. User tracks interview preparation history.
+- Voice interview mode
+- Video interview mode
+- Persistent pgvector knowledge base
+- OpenAI/Claude provider switching
+- Full recommendation/learning-resource engine
+- Company-specific interview packs
+- Resume builder
+- ATS optimization workflow
+- Production object-storage integration
+- Celery/background-worker architecture
 
----
+## 9. Success Measures
 
-# 7. Core Features
+Current product-level measures can include:
 
-## Authentication
+- Successful user registration/login
+- Successful resume/JD processing
+- Match results generated
+- Questions generated and stored
+- Answers evaluated
+- Interview sessions completed
+- Historical performance available
 
-- User Registration
-- User Login
-- JWT Authentication
-- Secure Session Management
+No numerical production KPI should be claimed unless measured from the deployed system.
 
----
+## 10. Product Risks
 
-## Resume Management
+| Risk              | Current consideration                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| AI output quality | Structured Gemini prompts and JSON schemas are used                                               |
+| AI latency/cost   | External Gemini calls are used; caching infrastructure exists                                     |
+| File persistence  | Current implementation uses local filesystem storage                                              |
+| Retrieval quality | Current RAG retrieval is simple cosine similarity over in-memory documents                        |
+| Token lifecycle   | Access-token authentication is implemented; refresh-token lifecycle needs verification/completion |
 
-- Upload PDF Resume
-- Upload DOCX Resume
-- Store Multiple Resumes
-- Resume Parsing
-- Resume Retrieval
-- Resume Deletion
+## 11. Future Scope
 
----
-
-## Job Description Management
-
-- Upload Multiple Job Descriptions
-- Store JD Content
-- Retrieve Job Descriptions
-- Delete Job Descriptions
-
----
-
-## Resume-JD Matching
-
-- Resume Analysis
-- JD Analysis
-- Skill Matching
-- Gap Detection
-- Compatibility Scoring
-
----
-
-## Interview Question Generation
-
-Generate:
-
-- Technical Questions
-- Behavioral Questions
-- Project-Based Questions
-- Follow-Up Questions
-
----
-
-## Answer Evaluation
-
-- Score Candidate Answers
-- Evaluate Relevance
-- Provide Feedback
-- Identify Weak Areas
-
----
-
-## Recommendation Engine
-
-Generate:
-
-- Learning Roadmaps
-- Study Plans
-- Skill Improvement Suggestions
-- Topic Prioritization
-
----
-
-## Interview History
-
-Store:
-
-- Sessions
-- Questions
-- Answers
-- Scores
-- Recommendations
-
----
-
-## RAG Knowledge Base
-
-Provide context-aware recommendations using a retrieval-augmented knowledge base.
-
----
-
-# 8. MVP Scope
-
-The MVP will include:
-
-- Authentication
-- Resume Upload
-- JD Upload
-- Resume-JD Matching
-- Question Generation
-- Answer Evaluation
-- Recommendations
-- Interview History
-- RAG-Based Recommendations
-
----
-
-# 9. Future Scope
-
-Future enhancements may include:
-
-- Voice Interviews
-- Video Interviews
-- Real-Time AI Interviewer
-- Company-Specific Interview Packs
-- Multi-Language Support
-- AI Career Mentor
-- Resume Builder
-- ATS Optimization
-
----
-
-# 10. Success Metrics
-
-## Product Metrics
-
-- Daily Active Users
-- Monthly Active Users
-- Resume Upload Count
-- JD Upload Count
-- Interview Session Count
-
-## AI Metrics
-
-- Question Relevance Score
-- Evaluation Accuracy
-- Recommendation Quality
-- Match Score Accuracy
-
-## Engineering Metrics
-
-- API Response Time
-- AI Response Time
-- Error Rate
-- Cache Hit Ratio
-- Database Performance
-
----
-
-# 11. Risks and Mitigation
-
-## AI Hallucinations
-
-Mitigation:
-
-- Structured Prompting
-- Output Validation
-- Response Parsing
-
----
-
-## High AI Costs
-
-Mitigation:
-
-- Response Caching
-- Prompt Optimization
-- Rate Limiting
-
----
-
-## Large File Uploads
-
-Mitigation:
-
-- File Size Limits
-- Background Processing
-- Validation Rules
-
----
-
-## Performance Issues
-
-Mitigation:
-
-- Redis Caching
-- Celery Workers
-- Database Optimization
-
----
-
-# 12. Product Success Criteria
-
-The product will be considered successful if it can:
-
-- Generate personalized interview questions
-- Provide accurate skill-gap analysis
-- Deliver useful interview feedback
-- Support multiple resumes and job descriptions
-- Maintain fast and reliable API performance
-- Demonstrate measurable improvement in interview preparation quality
-
----
-
-# 13. Conclusion
-
-AI Interview Preparation Copilot aims to bridge the gap between generic interview preparation platforms and personalized interview coaching. By leveraging AI, resume analysis, job description understanding, and retrieval-augmented generation, the platform will provide a tailored interview preparation experience for modern job seekers.
+- Persistent vector database and scalable retrieval
+- More AI provider abstractions
+- Completed refresh-token lifecycle
+- Production object storage
+- Better recommendation and skill-gap workflows
+- Voice/video interview modes
+- Company-specific preparation
+- Deployment/CI automation

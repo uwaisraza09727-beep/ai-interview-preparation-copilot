@@ -1,583 +1,195 @@
 # Software Requirements Specification (SRS)
 
-# AI Interview Preparation Copilot
+## AI Interview Preparation Copilot
 
-## Version
+**Version:** 2.0  
+**Author:** Uwais  
+**Updated:** September 2026
 
-1.0
+## 1. Purpose
 
-## Author
+This SRS describes the requirements evidenced by the current source code for the deployed AI Interview Preparation Copilot. It intentionally separates implemented behavior from future scope.
 
-Uwais
+## 2. System Scope
 
-## Date
+The system provides a React frontend and FastAPI backend connected to PostgreSQL, Redis, local file storage, and Google Gemini services.
 
-June 2026
+## 3. Functional Requirements
 
----
+### FR-01 Registration
 
-# 1. Introduction
+The system shall allow a user to register with name, email, and password. Duplicate-email validation is handled by the authentication service.
 
-## 1.1 Purpose
+### FR-02 Login
 
-The purpose of this Software Requirements Specification (SRS) document is to define the functional and non-functional requirements for the AI Interview Preparation Copilot platform.
+The system shall authenticate a user through the `/auth/login` endpoint and return the implemented token response.
 
-The system is designed to help students, fresh graduates, working professionals, and career switchers prepare for interviews through AI-powered resume analysis, job description analysis, interview question generation, answer evaluation, and personalized recommendations.
+### FR-03 Authenticated Access
 
-This document serves as a reference for developers, architects, testers, project stakeholders, and future contributors.
+Protected endpoints shall use the authenticated user identity obtained from JWT authentication. User-owned resources shall be checked against the current user.
 
----
+### FR-04 Resume Upload
 
-## 1.2 Scope
+The system shall accept supported resume files, store them with generated filenames, extract text, and persist resume metadata/text.
 
-AI Interview Preparation Copilot provides a personalized interview preparation experience by analyzing a candidate’s resume and target job description.
+### FR-05 Resume Management
 
-The system enables users to:
+Authenticated users shall be able to list, retrieve, and delete their own resumes.
 
-- Create and manage accounts
-- Upload resumes
-- Upload job descriptions
-- Analyze resume-job compatibility
-- Generate AI-based interview questions
-- Evaluate interview answers
-- Receive personalized recommendations
-- Track interview preparation history
-- Access a retrieval-augmented knowledge base
+### FR-06 Job Description Upload
 
----
+The system shall accept job-description files, extract their text, and persist metadata/text.
 
-## 1.3 Intended Audience
+### FR-07 Job Description Text Creation
 
-This document is intended for:
+The system shall allow authenticated users to create a job description directly from title/text input.
 
-- Software Engineers
-- AI Engineers
-- Backend Developers
-- QA Engineers
-- Product Managers
-- Technical Reviewers
-- Project Evaluators
+### FR-08 Job Description Management
 
----
+Authenticated users shall be able to list, retrieve, and delete their own job descriptions.
 
-## 1.4 Definitions
+### FR-09 Resume-JD Matching
+
+The system shall compare resume and JD skills/keywords and persist match results. The current implementation weights skills at 70% and keywords at 30%.
+
+### FR-10 Question Generation
+
+The system shall generate interview questions from a selected resume and JD using category, difficulty, and question-count inputs. Gemini is the current AI provider.
+
+### FR-11 Question Persistence
+
+Generated questions shall be stored with user, resume, JD, category, difficulty, and generated question type metadata.
+
+### FR-12 Duplicate Avoidance
+
+The question-generation service shall provide previously generated questions to the AI prompt and filter returned questions against existing question text.
+
+### FR-13 RAG-Assisted Context
+
+The current question-generation service shall use Gemini embeddings and simple cosine-similarity retrieval to select relevant resume/JD context.
+
+### FR-14 Answer Evaluation
+
+The system shall evaluate an authenticated user's answer with Gemini and persist score, feedback, strengths, improvements, and overall result. Score range is 0-100.
+
+### FR-15 Answer History
+
+Authenticated users shall be able to retrieve, inspect, delete, and summarize their own evaluated answers.
+
+### FR-16 Interview Sessions
+
+The system shall support starting, viewing, progressing, finishing, summarizing, and listing recent interview sessions.
+
+### FR-17 Dashboard
+
+The system shall provide authenticated dashboard data and interview statistics.
+
+## 4. API Requirements
+
+### Authentication
+
+- `POST /auth/register`
+- `POST /auth/login`
+
+### User
+
+- `GET /users/me`
 
 ### Resume
 
-A candidate profile document uploaded by the user.
+- `POST /resume/upload`
+- `GET /resume/my-resumes`
+- `GET /resume/{resume_id}`
+- `DELETE /resume/{resume_id}`
 
-### Job Description (JD)
+### Job Description
 
-A document or text describing job requirements and expectations.
+- `POST /job-description/upload`
+- `POST /job-description/text`
+- `GET /job-description/my-job-descriptions`
+- `GET /job-description/{job_description_id}`
+- `DELETE /job-description/{job_description_id}`
 
-### Match Score
+### Matching
 
-A numerical representation of how well a resume matches a job description.
+- `POST /matching/{resume_id}/{job_description_id}`
+- `GET /matching/history`
+- `GET /matching/history/{match_result_id}`
+- `DELETE /matching/{match_result_id}`
 
-### RAG
+### Dashboard
 
-Retrieval-Augmented Generation. A technique that combines information retrieval and large language models.
+- `GET /dashboard`
 
-### JWT
+### Interview Questions
 
-JSON Web Token used for authentication and authorization.
+- `POST /interview/questions/generate`
+- `POST /interview/questions/regenerate`
+- `GET /interview/questions/my-questions`
+- `GET /interview/questions/{question_id}`
 
----
+### Interview Answers
 
-# 2. Overall Description
+- `POST /interview/answers/evaluate`
+- `GET /interview/answers/my`
+- `GET /interview/answers/performance`
+- `GET /interview/answers/{answer_id}`
+- `DELETE /interview/answers/{answer_id}`
 
-## 2.1 Product Perspective
+### Interview Session
 
-The platform is a standalone AI-powered interview preparation system.
+- `POST /interview/session/start`
+- `GET /interview/session/active`
+- `POST /interview/session/finish`
+- `GET /interview/session/current-question`
+- `GET /interview/session/dashboard`
+- `GET /interview/session/summary`
+- `GET /interview/session/recent`
 
-The application consists of:
+## 5. Data Requirements
 
-- REST APIs
-- AI Services
-- PostgreSQL Database
-- Vector Database (pgvector)
-- Redis Cache
-- Background Workers
-- External AI Provider APIs
+The current Alembic migrations evidence these main entities:
 
----
+- users
+- resumes
+- job_descriptions
+- match_results
+- interview_questions
+- interview_answers
+- interview_sessions
 
-## 2.2 Product Goals
+## 6. Non-Functional Requirements
 
-The system aims to:
+### Security
 
-- Improve interview preparation quality
-- Personalize interview questions
-- Identify skill gaps
-- Evaluate candidate responses
-- Recommend learning resources
-- Track preparation progress
+- Passwords are stored as hashes rather than plaintext.
+- Protected APIs use JWT authentication.
+- Resource ownership is checked in service methods.
+- Secrets are provided through environment configuration.
 
----
+### Performance
 
-## 2.3 User Classes
+- Async FastAPI/SQLAlchemy APIs are used.
+- Redis client and cache abstractions are present.
+- AI requests are asynchronous.
 
-### Student
+### Reliability
 
-Preparing for internships and campus placements.
+- FastAPI exception handlers are registered.
+- AI responses use structured JSON schemas in the Gemini calls.
 
-### Fresh Graduate
+### Maintainability
 
-Preparing for entry-level technical roles.
+- Route, service, repository, model, schema, AI, and utility layers are separated.
+- Alembic manages database migrations.
 
-### Working Professional
+## 7. Constraints
 
-Preparing for job switches and promotions.
+- Gemini availability is required for AI features.
+- PostgreSQL is required for persistent application data.
+- Redis is configured for cache infrastructure.
+- Current uploaded-file storage is filesystem based.
 
-### Career Switcher
+## 8. Requirements Not Yet Evidenced as Complete
 
-Transitioning into technology-related careers.
-
----
-
-## 2.4 Assumptions
-
-- Users have internet access.
-- Users possess resumes in PDF or DOCX format.
-- OpenAI API services are available.
-- PostgreSQL and Redis services are operational.
-
----
-
-# 3. Functional Requirements
-
-## FR-01 User Registration
-
-### Description
-
-Allow users to create accounts.
-
-### Inputs
-
-- Name
-- Email
-- Password
-
-### Validation
-
-- Email must be unique.
-- Password must satisfy complexity requirements.
-
-### Output
-
-- User account created successfully.
-
----
-
-## FR-02 User Login
-
-### Description
-
-Authenticate users and generate access tokens.
-
-### Inputs
-
-- Email
-- Password
-
-### Output
-
-- Access Token
-- Refresh Token
-
----
-
-## FR-03 JWT Authentication
-
-### Description
-
-Protect authorized endpoints using JWT.
-
-### Features
-
-- Access Token Validation
-- Refresh Token Rotation
-- Secure Logout
-
----
-
-## FR-04 Resume Upload
-
-### Description
-
-Allow users to upload resumes.
-
-### Supported Formats
-
-- PDF
-- DOCX
-
-### Constraints
-
-- Maximum File Size: 10 MB
-
-### Output
-
-- Resume stored successfully.
-
----
-
-## FR-05 Resume Parsing
-
-### Description
-
-Extract textual content from uploaded resumes.
-
-### Extracted Information
-
-- Skills
-- Education
-- Projects
-- Experience
-- Certifications
-
----
-
-## FR-06 Job Description Upload
-
-### Description
-
-Allow users to upload or paste job descriptions.
-
-### Output
-
-- JD stored successfully.
-
----
-
-## FR-07 Resume-JD Analysis
-
-### Description
-
-Analyze compatibility between resume and JD.
-
-### Output
-
-- Match Score
-- Matching Skills
-- Missing Skills
-- Recommendations
-
----
-
-## FR-08 Interview Question Generation
-
-### Description
-
-Generate interview questions based on:
-
-- Resume
-- Job Description
-- Skill Gaps
-
-### Categories
-
-- Technical
-- Behavioral
-- Project-Based
-- Follow-Up
-
----
-
-## FR-09 Answer Evaluation
-
-### Description
-
-Evaluate candidate responses.
-
-### Output
-
-- Score
-- Strengths
-- Weaknesses
-- Improvement Suggestions
-
----
-
-## FR-10 Recommendation Engine
-
-### Description
-
-Generate study plans and recommendations.
-
-### Output
-
-- Learning Roadmap
-- Priority Topics
-- Recommended Resources
-
----
-
-## FR-11 Interview History
-
-### Description
-
-Store and retrieve interview sessions.
-
-### Stored Information
-
-- Questions
-- Answers
-- Scores
-- Feedback
-- Recommendations
-
----
-
-## FR-12 RAG Knowledge Base
-
-### Description
-
-Provide contextual information for recommendations.
-
-### Functions
-
-- Knowledge Retrieval
-- Embedding Search
-- Context Generation
-
----
-
-# 4. Non-Functional Requirements
-
-## 4.1 Performance
-
-### Standard APIs
-
-Response Time:
-
-- Less than 300 milliseconds
-
-### AI APIs
-
-Response Time:
-
-- Less than 8 seconds
-
----
-
-## 4.2 Scalability
-
-The system must support:
-
-- Horizontal scaling
-- Multiple workers
-- Caching mechanisms
-- Background task processing
-
----
-
-## 4.3 Security
-
-The system shall implement:
-
-- JWT Authentication
-- Password Hashing
-- Input Validation
-- File Validation
-- Rate Limiting
-
----
-
-## 4.4 Reliability
-
-Target availability:
-
-99% uptime
-
----
-
-## 4.5 Maintainability
-
-The system shall follow:
-
-- Clean Architecture
-- Dependency Injection
-- Repository Pattern
-- Service Layer Pattern
-
----
-
-## 4.6 Observability
-
-The system shall provide:
-
-- Structured Logging
-- Error Tracking
-- Health Checks
-- Performance Metrics
-
----
-
-# 5. External Interface Requirements
-
-## 5.1 User Interface
-
-Frontend Responsibilities:
-
-- Authentication
-- Resume Upload
-- JD Upload
-- Interview Dashboard
-- Progress Tracking
-
----
-
-## 5.2 API Interface
-
-The backend exposes REST APIs for:
-
-- Authentication
-- Resume Management
-- JD Management
-- Matching
-- Question Generation
-- Evaluation
-- Recommendations
-
----
-
-## 5.3 AI Provider Interface
-
-The system communicates with OpenAI APIs for:
-
-- Analysis
-- Question Generation
-- Evaluation
-- Recommendation Generation
-
----
-
-# 6. System Architecture Overview
-
-The application follows Clean Architecture.
-
-```text
-Client
-   |
-API Layer
-   |
-Service Layer
-   |
-Repository Layer
-   |
-Database
-```
-
-AI Processing Flow:
-
-```text
-API
-   |
-AI Service
-   |
-Prompt Builder
-   |
-OpenAI API
-   |
-Response Parser
-```
-
----
-
-# 7. Technology Stack
-
-## Backend
-
-- FastAPI
-
-## Database
-
-- PostgreSQL
-
-## Vector Search
-
-- pgvector
-
-## ORM
-
-- SQLAlchemy
-
-## Database Migration
-
-- Alembic
-
-## Authentication
-
-- JWT
-
-## Caching
-
-- Redis
-
-## Background Jobs
-
-- Celery
-
-## AI
-
-- OpenAI API
-
-## Containerization
-
-- Docker
-
-## CI/CD
-
-- GitHub Actions
-
-## Testing
-
-- Pytest
-
----
-
-# 8. Constraints
-
-The system must:
-
-- Support PDF and DOCX resumes
-- Support multiple resumes per user
-- Support multiple JDs per user
-- Permanently store interview history
-- Operate within API usage limits
-- Handle AI service failures gracefully
-
----
-
-# 9. Future Enhancements
-
-- Voice Interviews
-- Video Interviews
-- AI Career Coach
-- Company-Specific Preparation
-- Multi-Language Support
-- Real-Time Interview Simulation
-
----
-
-# 10. Acceptance Criteria
-
-The system shall be considered complete when:
-
-- Users can register and login successfully.
-- Users can upload resumes and JDs.
-- Resume-JD matching works correctly.
-- AI generates interview questions.
-- AI evaluates answers.
-- Recommendations are generated.
-- Interview history is stored and retrievable.
-- RAG retrieval functions correctly.
-- Deployment environment is operational.
-- Monitoring and logging are active.
-
----
-
-# 11. Conclusion
-
-The AI Interview Preparation Copilot platform provides a personalized and scalable interview preparation solution by combining resume analysis, job description understanding, AI-powered interview simulation, answer evaluation, and recommendation generation. The system is designed using modern backend engineering practices and scalable architecture patterns to support future growth and production deployment.
+The current source does not justify claiming persistent pgvector storage, Celery workers, object storage, full refresh-token rotation, or a complete learning-resource recommendation engine as implemented.

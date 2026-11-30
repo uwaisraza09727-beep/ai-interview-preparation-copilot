@@ -1,572 +1,285 @@
-# Low Level Design (LLD)
+# Low-Level Design (LLD)
 
-# AI Interview Preparation Copilot
+## AI Interview Preparation Copilot
 
-Version: 1.0
+**Version:** 2.0  
+**Updated:** September 2026
 
----
+## 1. Backend Package Responsibilities
 
-# 1. Design Principles
+| Package             | Responsibility                              |
+| ------------------- | ------------------------------------------- |
+| `app/api/v1`        | HTTP endpoints and dependency injection     |
+| `app/services`      | Application/business workflows              |
+| `app/repositories`  | Database access                             |
+| `app/models`        | SQLAlchemy persistence models               |
+| `app/schemas`       | Pydantic request/response validation        |
+| `app/ai`            | AI, matching, resume parsing and RAG logic  |
+| `app/core/security` | Password hashing and JWT utilities          |
+| `app/core/database` | Async DB and Redis clients                  |
+| `app/core/cache`    | Redis cache helpers                         |
+| `app/utils`         | File validation, parsing and skill matching |
+| `alembic`           | Database migrations                         |
 
-The project follows:
+## 2. Authentication Components
 
-- Clean Architecture
-- SOLID Principles
-- Dependency Injection
-- Repository Pattern
-- Service Pattern
-- DTO-Based Communication
+### `AuthService`
 
-Goals:
+Responsible for registration and login workflows.
 
-- Maintainability
-- Testability
-- Scalability
-- Separation of Concerns
+### `password.py`
 
----
+Provides password hashing/verification utilities.
 
-# 2. Project Structure
+### `jwt.py`
 
-app/
+Provides JWT creation/validation utilities used by authenticated dependencies.
 
-```text id="ktk9nm"
-app
-│
-├── core
-│   ├── config
-│   ├── security
-│   ├── database
-│   ├── exceptions
-│   └── dependencies
-│
-├── infrastructure
-│   ├── ai
-│   ├── storage
-│   ├── cache
-│   └── background_jobs
-│
-├── shared
-│   ├── enums
-│   ├── constants
-│   ├── utils
-│   └── schemas
-│
-├── modules
-│
-│   ├── auth
-│   ├── resume
-│   ├── jd
-│   ├── matching
-│   ├── interview
-│   ├── evaluation
-│   ├── recommendation
-│   └── rag
-│
-└── main.py
-```
+### `get_current_user`
 
----
+Resolves the authenticated user for protected routes.
 
-# 3. Module Internal Structure
+## 3. Resume Workflow
 
-Every module follows the same pattern.
-
-Example:
-
-auth/
-
-```text id="k67j80"
-auth
-│
-├── api
-│   └── auth_router.py
-│
-├── service
-│   └── auth_service.py
-│
-├── repository
-│   └── auth_repository.py
-│
-├── models
-│   └── user_model.py
-│
-├── schemas
-│   ├── request.py
-│   └── response.py
-│
-└── dependencies
-```
-
-All modules follow this structure.
-
----
-
-# 4. Layer Responsibilities
-
-## API Layer
-
-Responsibilities:
-
-- Receive Requests
-- Validate DTOs
-- Call Services
-- Return Responses
-
-No business logic allowed.
-
----
-
-## Service Layer
-
-Responsibilities:
-
-- Business Rules
-- Workflow Orchestration
-- AI Calls
-- Validation Logic
-
-Most business logic lives here.
-
----
-
-## Repository Layer
-
-Responsibilities:
-
-- Database Queries
-- CRUD Operations
-- Data Persistence
-
-No business logic.
-
----
-
-## Database Layer
-
-Responsibilities:
-
-- Data Storage
-- Indexing
-- Relationships
-
----
-
-# 5. Dependency Flow
-
-```text id="0teq8g"
-API Layer
-     ↓
-Service Layer
-     ↓
-Repository Layer
-     ↓
-Database
-```
-
-Never:
-
-```text id="5ks8uj"
-API → Database
-```
-
-Direct access is forbidden.
-
----
-
-# 6. Authentication Design
-
-Components:
-
-```text id="87iz80"
-Auth Router
-
-Auth Service
-
-User Repository
-
-JWT Service
-
-Password Service
-```
-
-Flow:
-
-```text id="2kn11r"
-Login
- ↓
-Auth Service
- ↓
-Verify Password
- ↓
-Generate Tokens
- ↓
-Return Response
-```
-
----
-
-# 7. Resume Module Design
-
-Components:
-
-```text id="5g3b36"
-Resume Router
-
-Resume Service
-
-Resume Repository
-
-Resume Parser
-
-Storage Provider
-```
-
-Flow:
-
-```text id="mcbn6v"
-Upload Resume
-       ↓
-Validate File
-       ↓
-Store File
-       ↓
-Extract Text
-       ↓
-Save Metadata
-```
-
----
-
-# 8. JD Module Design
-
-Components:
-
-```text id="cx8k8r"
-JD Router
-
-JD Service
-
-JD Repository
-```
-
-Flow:
-
-```text id="njgcl3"
-Upload JD
-      ↓
-Store JD
-      ↓
-Save Metadata
-```
-
----
-
-# 9. Matching Module Design
-
-Components:
-
-```text id="x35cwk"
-Matching Router
-
-Matching Service
-
-AI Provider
-
-Matching Repository
-```
-
-Flow:
-
-```text id="w4nttw"
-Resume
-    +
-JD
+```text
+POST /resume/upload
     ↓
-Prompt Builder
+ResumeService.upload_resume()
     ↓
-LLM Provider
+validate_resume_file()
     ↓
-Structured Result
+Generate UUID filename
+    ↓
+Write file to upload directory
+    ↓
+extract_resume_text()
+    ↓
+ResumeParser.parse()
+    ↓
+ResumeRepository.create()
+    ↓
+ResumeResponse
 ```
 
-Output:
+The current persistence model stores original filename, generated filename, file path, file size/type, upload status, owner ID, and extracted resume text.
 
-```text id="zq1or4"
-Match Score
-Missing Skills
-Recommendations
+## 4. Job Description Workflow
+
+The upload workflow mirrors resume handling. A second route also accepts direct JD text and stores it without requiring a file upload.
+
+## 5. Matching Algorithm
+
+`ResumeMatcher.calculate_match()` performs:
+
+1. Extract skills from resume.
+2. Extract skills from JD.
+3. Calculate matched/missing skills.
+4. Tokenize resume and JD text.
+5. Remove configured stop words.
+6. Calculate matched/missing keywords.
+7. Calculate skill score.
+8. Calculate keyword score.
+9. Combine using 0.70/0.30 weights.
+
+Returned structure contains:
+
+```text
+overall_score
+matched_skills
+missing_skills
+matched_keywords
+missing_keywords
 ```
 
----
+## 6. Question Generation Workflow
 
-# 10. Interview Module Design
+`InterviewQuestionService.generate_questions()`:
 
-Components:
+1. Loads the selected resume and JD.
+2. Verifies ownership.
+3. Loads existing user questions.
+4. Creates document inputs from resume/JD text.
+5. Calls `GeminiEmbeddingProvider`.
+6. Builds in-memory documents containing text + embedding.
+7. Calls `SimpleRetriever` with cosine similarity.
+8. Builds retrieved context.
+9. Calls `GeminiQuestionGenerator`.
+10. Validates structured Gemini output.
+11. Filters questions already present in existing-question data.
+12. Creates `InterviewQuestion` models.
+13. Persists generated questions.
 
-```text id="3nn2he"
-Interview Router
+## 7. Gemini Question Generator
 
-Question Service
+The generator requests JSON conforming to the `GeneratedQuestions` schema. The prompt instructs Gemini to:
 
-Question Repository
+- stay relevant to resume/JD
+- avoid invented candidate experience
+- avoid duplicates
+- generate practical questions
+- classify question types
+- return the requested question count
 
-Session Repository
+## 8. Answer Evaluation Workflow
+
+`InterviewAnswerService.evaluate_answer()`:
+
+1. Loads the target question.
+2. Verifies question ownership.
+3. Rejects duplicate answers for the same question.
+4. Calls `GeminiAnswerEvaluator`.
+5. Validates structured evaluation output.
+6. Persists the evaluation.
+7. Increments answered-question count for an active session.
+
+Evaluation fields:
+
+```text
+score: 0-100
+feedback
+strengths
+improvements
+overall_result
 ```
 
-Flow:
+## 9. Interview Session State
 
-```text id="vtt6be"
-Resume
-JD
-Count
- ↓
-Generate Questions
- ↓
-Save Optional
+`InterviewSession` tracks:
+
+- user ID
+- resume ID
+- job description ID
+- total questions
+- answered questions
+- status
+
+The service derives the current question from the number of answered questions and the question list for the selected resume/JD.
+
+## 10. Database Models
+
+### User
+
+- full name
+- email
+- password hash
+- role
+- active flag
+
+### Resume
+
+- owner
+- original/stored filename
+- path
+- size/type
+- upload status
+- extracted text
+
+### JobDescription
+
+- owner
+- original/stored filename
+- path
+- size/type
+- upload status
+- JD text
+
+### MatchResult
+
+- owner
+- resume
+- job description
+- overall score
+- matched/missing skills
+- matched/missing keywords
+
+### InterviewQuestion
+
+- owner
+- resume
+- job description
+- question text
+- category
+- difficulty
+- question type
+
+### InterviewAnswer
+
+- owner
+- question
+- answer text
+- score
+- feedback
+- strengths
+- improvements
+- overall result
+
+### InterviewSession
+
+- owner
+- resume
+- job description
+- total questions
+- answered questions
+- status
+
+## 11. RAG Components
+
+### `DocumentChunker`
+
+Splits text using configurable chunk size and overlap.
+
+### `GeminiEmbeddingProvider`
+
+Calls Gemini embedding model `gemini-embedding-001`.
+
+### `SimpleRetriever`
+
+Computes cosine similarity between query and document embeddings and returns top-k results.
+
+### `RAGService`
+
+Coordinates query embedding, document embedding, and retrieval.
+
+## 12. Redis Components
+
+`redis_client` creates an async Redis connection from `REDIS_URL`. `QuestionCache` provides key construction plus get/set/delete operations with expiration. `CacheService` provides generic Redis get/set/delete operations.
+
+The current source does not establish a measured cache-performance claim.
+
+## 13. Frontend Structure
+
+The React application contains pages for:
+
+- Landing
+- Login
+- Register
+- Dashboard
+- Resume
+- Job Description
+- Interview
+- History
+
+`ProtectedRoute` handles protected navigation, while `api.js` creates the Axios client and adds the JWT access token from local storage to requests.
+
+## 14. Deployment Configuration
+
+Frontend production API configuration:
+
+```text
+VITE_API_BASE_URL=https://ai-interview-preparation-copilot-backend.onrender.com
 ```
 
-Supports:
+Backend CORS includes:
 
-- Generate Only
-- Generate and Save
-
----
-
-# 11. Evaluation Module Design
-
-Components:
-
-```text id="chc8sx"
-Evaluation Router
-
-Evaluation Service
-
-AI Provider
-
-Evaluation Repository
+```text
+https://ai-interview-preparation-copilot-frontend.onrender.com
 ```
 
-Flow:
+Backend Dockerfile runs Uvicorn on port 8000. Docker Compose defines the backend container and Redis service for local/containerized use.
 
-```text id="em6e64"
-Question
-Answer
- ↓
-Prompt Builder
- ↓
-AI Provider
- ↓
-Evaluation Result
-```
+## 15. Known Documentation/Code Consistency Backlog
 
----
-
-# 12. Recommendation Module Design
-
-Components:
-
-```text id="7rt0z6"
-Recommendation Router
-
-Recommendation Service
-
-Recommendation Repository
-```
-
-Flow:
-
-```text id="hnxq7q"
-Match Analysis
-Evaluation
- ↓
-Generate Roadmap
- ↓
-Save Recommendations
-```
-
----
-
-# 13. RAG Module Design
-
-Components:
-
-```text id="8ybe4o"
-Embedding Service
-
-Vector Repository
-
-Retriever
-
-Knowledge Service
-```
-
-Flow:
-
-```text id="5q5e13"
-Question
- ↓
-Embedding
- ↓
-Vector Search
- ↓
-Context Retrieval
- ↓
-LLM
-```
-
----
-
-# 14. AI Layer Design
-
-Provider Abstraction:
-
-```text id="d6ovvx"
-LLMProvider
-```
-
-Implementations:
-
-```text id="h3ppqg"
-OpenAIProvider
-
-GeminiProvider
-
-ClaudeProvider
-```
-
-Business services never directly call OpenAI.
-
----
-
-# 15. Storage Design
-
-Interface:
-
-```text id="mgl8bi"
-StorageProvider
-```
-
-Implementations:
-
-```text id="zpn4bw"
-LocalStorageProvider
-
-R2StorageProvider
-```
-
-Services use interface only.
-
----
-
-# 16. Cache Design
-
-Redis will cache:
-
-- Match Results
-- Generated Questions
-- Recommendations
-
-Benefits:
-
-- Reduced AI Cost
-- Faster Responses
-
----
-
-# 17. Background Job Design
-
-Celery Tasks:
-
-```text id="66x4cf"
-Resume Parsing
-
-Embedding Generation
-
-Recommendation Generation
-```
-
-Heavy tasks run asynchronously.
-
----
-
-# 18. Error Handling Design
-
-Global Exception Handler.
-
-Categories:
-
-```text id="70r9jf"
-Validation Errors
-
-Authentication Errors
-
-Authorization Errors
-
-Business Errors
-
-External Service Errors
-```
-
-Standard Response:
-
-```json id="2mjlwm"
-{
-  "success": false,
-  "message": "Error message",
-  "code": "ERROR_CODE"
-}
-```
-
----
-
-# 19. Logging Design
-
-Log Levels:
-
-```text id="zcljmv"
-INFO
-WARNING
-ERROR
-CRITICAL
-```
-
-Log:
-
-- Requests
-- Responses
-- AI Calls
-- Failures
-
----
-
-# 20. Testing Strategy
-
-Unit Tests
-
-```text id="m5vj6t"
-Services
-Repositories
-Utilities
-```
-
-Integration Tests
-
-```text id="3iq58o"
-API
-Database
-Redis
-```
-
----
-
-# 21. Future Expansion
-
-The architecture supports:
-
-- Multiple AI Providers
-- Voice Interviews
-- Video Interviews
-- Multi-Tenant SaaS
-- Team Accounts
-- Enterprise Plans
+- Frontend interview evaluation card currently displays `/10` while the backend schema/evaluator uses 0-100 and the history page displays `/100`.
+- Refresh-token expiration settings exist, but the currently exposed login route returns the implemented token response; complete refresh-token rotation should not be documented until the flow is implemented and verified.
+- Persistent vector storage is not currently implemented.
+- Filesystem uploads are not durable object storage.
